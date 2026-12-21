@@ -1,0 +1,184 @@
+// node sveca/test/e2e.mjs [folder for screenshots]
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { sleep, start } from './drive.mjs';
+
+const shots = process.argv[2];
+const planner = { events: [{ name: 'Algebra 1', type: 'kolokvijum', date: '2026-12-14' }, { name: 'Fizika, 2. kolokvijum', type: 'kolokvijum', date: '2026-12-20' }, { name: 'Staro', type: 'ispit', date: '2026-01-01' }] };
+const calls = [];
+const b = await start({ port: 9392, width: 1180, height: 760, app: path.join(import.meta.dirname, '../app'), origin: 'https://sveca.example', hostToo: {
+  rokovnik: () => JSON.stringify(planner), keys: () => ['odmor'], mini: v => calls.push(['mini', v]), attention: () => calls.push(['attention']), title: t => { calls.title = t; },
+  music: () => ({ title: 'Babydoll', by: 'Jamie Miller', on: true }), cover: () => 'image/png;base64,' + 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+3mGqIgAAAABJRU5ErkJggg==', musicDo: c => { calls.push(['musicDo', c]); }, musicOpen: u => { calls.push(['musicOpen', u]); },
+  musicList: () => JSON.stringify({ props: { pageProps: { state: { data: { entity: { type: 'playlist', name: 'Today’s Top Hits', uri: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', trackList: [['1o9mAOmNm3wT2NdyGV1Ard', 'Babydoll', 'Jamie Miller'], ['70cHKK8bHAfJrOGVnfRG9J', 'Nicole Kidman', 'ADÉLA'], ['3h5T5JypYU7huFiVYhv1dr', 'BbY WOW', 'KAROL G, Judeline, rusowsky']].map(([id, title, subtitle]) => ({ uri: `spotify:track:${id}`, title, subtitle, duration: 181270, isPlayable: true })) } } } } } }) } });
+await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const R = Date; window.__now = R.UTC(2026, 11, 2, 11);
+  window.Date = class extends R { constructor(...a) { super(...(a.length ? a : [window.__now])); } static now() { return window.__now; } }; }` });
+const text = sel => b.ev(`document.querySelector(${JSON.stringify(sel)}).innerText`);
+const beat = s => b.ev(`for (let i = 0; i < ${s}; i++) { __now += 1000; __deliver({ tick: true }); }`);
+const key = k => b.ev(`__deliver({ key: '${k}' })`);
+const look = async n => { if (shots) { await sleep(900); await b.shot(path.join(shots, `sv-${n}.png`)); } };
+const pressText = (sel, t) => b.ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(e => e.textContent.trim().startsWith('${t}')).click()`).then(() => sleep(120));
+const disk = () => JSON.parse(fs.readFileSync(path.join(b.data, 'sveca.json'), 'utf8'));
+const ok = n => console.log('ok  ' + n);
+try {
+  await b.open();
+  assert.equal(await text('#full .time'), '25:00');
+  assert.match(await text('#exam'), /Algebra 1: kolokvijum za 12 dana/);
+  await look('1-start');
+  await b.press('#subject');
+  assert.match(await text('.pop'), /Algebra 1\s+za 12 dana\s+Fizika\s+za 18 dana/);
+  assert.doesNotMatch(await text('.pop'), /Staro/);
+  await pressText('.pop .item', 'Algebra 1');
+  await pressText('#controls button', 'Upali');
+  await beat(600);
+  assert.equal(await text('#full .time'), '15:00');
+  assert.equal(calls.title, '15:00 Algebra 1');
+  assert.match(await text('#exam'), /kolokvijum za 12 dana/);
+  await b.press('.goalrow.new input');
+  for (const t of ['Zadaci 1–10 iz zbirke', 'Ponoviti determinante']) { await b.type(t); await b.key('Enter'); }
+  await b.press('.goalrow .tickbox');
+  await look('2-uci');
+  await key('pauza');
+  await beat(20);
+  assert.equal(await text('#full .time'), '15:00', 'pauza stoji');
+  await key('pauza');
+  await b.ev('__now += 3600e3; __deliver({ tick: true })');
+  assert.equal(await text('#full .time'), '15:00', 'spavanje laptopa se ne broji');
+  assert.match(await text('#phase'), /Pauzirano/);
+  await key('pauza');
+  await beat(900);
+  assert.match(await text('#phase'), /Odmor/);
+  assert.ok(calls.some(c => c[0] === 'attention'));
+  assert.equal(await b.ev(`document.querySelectorAll('#dots .full').length`), 1);
+  await beat(100);
+  await look('3-odmor');
+  await pressText('#controls button', '+5');
+  assert.equal(await text('#full .time'), '08:20');
+  await pressText('#controls button', 'Nazad');
+  assert.equal(await text('#full .time'), '25:00');
+  ok('ritam');
+
+  await pressText('#controls button', 'Upali');
+  await beat(30);
+  await pressText('#controls button', 'Odmor');
+  await look('4-koliko');
+  await pressText('.pop .chip', '10 min');
+  assert.equal(await text('#full .time'), '10:00');
+  await pressText('#mode button', 'Štoperica');
+  await pressText('#controls button', 'Upali');
+  await beat(3000);
+  assert.equal(await text('#full .time'), '50:00');
+  await key('odmor');
+  assert.equal(await text('#full .time'), '10:00', 'predlog posle 50 min');
+  await pressText('#mode button', 'Ritam');
+  await b.press('#mode .ghost');
+  await b.ev(`(() => { const i = document.querySelector('.pop [aria-label="Učenje"]'); i.value = 40; i.dispatchEvent(new Event('change')); })()`);
+  await pressText('.pop .solid', 'Koristi');
+  assert.equal(await text('#full .time'), '40:00');
+  ok('odmor po zelji, stoperica, svoj ritam');
+
+  await pressText('#sounds button', 'Kiša');
+  assert.equal(await b.ev(`document.querySelector('#sounds [aria-pressed=true]').textContent`), 'Kiša');
+  // music
+  await b.ev('__now += 2000; __deliver({ tick: true })');
+  await sleep(200);
+  assert.match(await text('#music'), /Muzika\s+Babydoll\s+Jamie Miller/);
+  await b.press('#music .ib:last-child');
+  assert.deepEqual(calls.at(-1), ['musicDo', 'next']);
+  await pressText('#music .chip', 'Muzika');
+  await b.type('nije link');
+  await pressText('.pop button', 'Dodaj');
+  assert.match(await text('.pop'), /nije link pesme/);
+  await b.ev(`document.querySelector('.pop [aria-label="Spotify link"]').value = 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=1'`);
+  await pressText('.pop button', 'Dodaj');
+  await sleep(200);
+  await look('9-muzika');
+  await pressText('.pop .item', 'Nicole');
+  assert.deepEqual(calls.at(-1), ['musicOpen', 'spotify:track:70cHKK8bHAfJrOGVnfRG9J?context=spotify:playlist:37i9dQZF1DXcBWIGoYBM5M']);
+  await b.key('Escape');
+  await sleep(300);
+  await pressText('#music .chip', 'Muzika');
+  assert.match(await text('.pop'), /Today/);
+  await b.key('Escape');
+  ok('muzika');
+  await key('ugao');
+  assert.deepEqual(calls.at(-1), ['mini', true]);
+  await key('pauza');
+  await beat(60);
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 330, height: 112, deviceScaleFactor: 1.25, mobile: false });
+  await look('5-mali');
+  assert.equal(await text('#small .time'), '39:00');
+  await b.press('#mbuttons .ib:last-child');
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 1180, height: 760, deviceScaleFactor: 1.25, mobile: false });
+  assert.deepEqual(calls.filter(c => c[0] === 'mini').at(-1), ['mini', false]);
+  await key('pauza');
+  await b.press('#head .ib:last-child');
+  assert.match(await text('.pop'), /Ctrl Alt P[\s\S]*zauzeta u drugom/);
+  await b.key('Escape');
+  ok('zvuk, mali prozor, precice');
+
+  await sleep(600);
+  assert.equal(Math.round(disk().days['2026-12-02']['Algebra 1']), 1500 + 30 + 3000 + 60);
+  await b.ev(`import('/js/store.js').then(({ S }) => { Object.assign(S.data.days, { '2026-12-01': { 'Algebra 1': 5400, Fizika: 3600 }, '2026-11-30': { Fizika: 7300 }, '2026-11-29': { Fizika: 60 } }); })`);
+  await pressText('#head .seg button', 'Sati');
+  assert.match(await text('#sati'), /1 h 17 min\s+danas\s+2\s+dana zaredom/);
+  assert.match(await text('#sati table'), /Fizika\s+3 h 2 min\s+Algebra 1\s+2 h 47 min/);
+  await look('6-sati');
+  // by hand
+  const hand = async (set, how) => {
+    await pressText('.byhand button', 'Dodaj');
+    await b.ev(`for (const [k, v] of Object.entries(${JSON.stringify(set)})) document.querySelector('.hand form').elements[k].value = v`);
+    await b.ev(`document.querySelector('.hand [value=${how}]').click()`);
+    await sleep(150);
+  };
+  const days = () => b.ev(`import('/js/store.js').then(({ S }) => S.data.days)`);
+  const was = JSON.stringify(await days());
+  await hand({ 0: '2026-12-01', 1: 'algebra 1', 2: 1, 3: 30 }, 'plus'); // the date, the subject, hours, minutes
+  assert.equal((await days())['2026-12-01']['Algebra 1'], 10800, 'isti predmet bez obzira na slova');
+  assert.match(await text('#toasts'), /Dodato: 1 h 30 min, Algebra 1, 1\. decembra/);
+  await pressText('.toast button', 'Vrati');
+  assert.equal(JSON.stringify(await days()), was);
+  await hand({ 0: '2026-12-02', 1: 'Hemija', 2: 0, 3: 45 }, 'plus');
+  assert.equal((await days())['2026-12-02'].Hemija, 2700);
+  assert.match(await text('#meter'), /Danas 2 h 2 min/);
+  await hand({ 0: '2026-12-02', 1: 'Hemija', 2: 5, 3: 0 }, 'minus');
+  assert.equal(JSON.stringify(await days()), was, 'ne ide ispod nule');
+  for (let i = 0; i < 2; i++) await hand({ 0: '2026-12-01', 1: 'Fizika', 2: 23, 3: 0 }, 'plus');
+  assert.equal(Object.values((await days())['2026-12-01']).reduce((a, v) => a + v), 86400, 'dan ima 24 sata');
+  await hand({ 0: '2026-12-01', 1: 'Fizika', 2: 21, 3: 30 }, 'minus');
+  assert.equal(JSON.stringify(await days()), was);
+  await hand({ 0: '2026-12-03', 1: 'Fizika', 2: 1, 3: 0 }, 'plus');
+  assert.equal(JSON.stringify(await days()), was, 'buduci dan se ne prima');
+  await look('10-rucno');
+  await b.key('Escape');
+  ok('rucno');
+  await b.press('.weekhead .ib');
+  assert.match(await text('#sati table'), /Fizika\s+1 min/);
+  await pressText('#head .seg button', 'Tajmer');
+  await b.press('#head .ib:nth-last-child(2)');
+  await key('pauza');
+  await beat(700);
+  await look('7-svetla');
+  await b.send('Emulation.setDeviceMetricsOverride', { width: 760, height: 530, deviceScaleFactor: 1.25, mobile: false });
+  await look('8-usko');
+  ok('sati');
+
+  await key('pauza');
+  await sleep(600);
+  await b.open();
+  assert.match(await text('#phase'), /Pauzirano/, 'zatvoren tajmer ceka pauziran');
+  assert.equal(await text('#full .time'), '27:20');
+  fs.writeFileSync(path.join(b.data, 'sveca.json'), '{"days":');
+  await b.open();
+  assert.match(await text('#toasts'), /bio oštećen/);
+  assert.match(await text('#subject'), /Algebra 1/);
+  assert.deepEqual(b.errors, []);
+  ok('cuvanje');
+  console.log('SVE PROLAZI');
+} catch (e) {
+  await b.shot(path.join(os.tmpdir(), 'sveca-pad.png'));
+  console.log(b.errors.join('\n'), e);
+  process.exitCode = 1;
+}
+await b.stop();

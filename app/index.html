@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Sveća</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<div id="full">
+  <header id="head"></header>
+  <main id="tajmer">
+    <canvas id="candle" aria-hidden="true"></canvas>
+    <div class="panel">
+      <div id="mode"></div>
+      <div id="phase" role="status"></div>
+      <div class="time" role="timer"></div>
+      <div id="dots"></div>
+      <button type="button" id="subject"></button>
+      <div id="exam"></div>
+      <div id="controls"></div>
+      <div id="goals"></div>
+    </div>
+  </main>
+  <main id="sati" hidden></main>
+  <footer>
+    <div id="sounds" role="group" aria-label="Zvuk u pozadini"></div>
+    <div id="music"></div>
+    <div id="meter"><span></span><i></i></div>
+  </footer>
+</div>
+<div id="small">
+  <canvas id="mcandle" aria-hidden="true"></canvas>
+  <div><div class="time"></div><div id="mname"></div></div>
+  <div id="mbuttons"></div>
+</div>
+<div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>
