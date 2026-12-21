@@ -30,7 +30,7 @@ Tajmer za učenje u obliku sveće koja gori dok učiš. Ritam (npr. 25 min učen
 **Iz izvornog koda** (kompajler je već u Windowsu):
 
 ```powershell
-git clone <adresa ovog repoa>
+git clone https://github.com/pexa420/sveca.git
 cd sveca
 powershell -ExecutionPolicy Bypass -File napravi.ps1
 ```
